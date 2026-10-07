@@ -173,6 +173,27 @@ Prevention:
 
 - maintain canonical comparison scenarios for ranking review
 
+## Failure Scenario 6 (Real In This Code): A Merge Succeeds But Leaves No Trace
+
+Symptoms:
+
+- an admin merges a duplicate, and the losing shop disappears as expected
+- the admin dashboard's recent activity never lists "duplicate merge completed"
+- the merged candidate is gone from `/admin/duplicates` instead of showing as `MERGED`
+
+Root cause (verified, not hypothetical):
+
+- `merge_history.merged_shop_id` and both shop columns of `duplicate_candidates` are `ON DELETE CASCADE` (`src/lib/db.ts:214-215`, `227`)
+- `mergeDuplicate` deletes the merged shop at the end of its transaction (`src/lib/data.ts:1239`), so SQLite deletes the history row and the candidates in the same statement
+
+How to prove it before touching code:
+
+- copy the `CREATE TABLE` text for `duplicate_candidates` and `merge_history` into an in-memory database (Node's built-in `node:sqlite` is enough), turn on `PRAGMA foreign_keys`, replay the merge's statements, and count rows. Both tables end at 0.
+
+Fix direction:
+
+- histories must not cascade from the thing they record. Use `ON DELETE SET NULL` with nullable columns, or soft-delete the merged shop. Then add a test that counts `merge_history` rows after a merge.
+
 ## What Logs Or Instrumentation Would Help More
 
 If this app grew, useful additions would include:

@@ -54,6 +54,15 @@ http://localhost:3000
 - Example admin: `eva.ross@example.com`
 - Or use the **Demo Admin Login** button on the home page.
 
+The demo button is a public server action that signs *any* visitor in as that admin (`src/app/actions.ts:189-200`). Do not deploy it as-is (see `docs/learning/11-auth-permissions-and-security-boundaries.md`).
+
+## Data Notes (Verified)
+
+- In this repository the app lives in the `bagel-intel-platform/` subfolder. Run the commands above from there.
+- The database is `data/bagel.db`, relative to the working directory (`src/lib/db.ts:5-6`). It is created on first access, and `ensureAppData()` seeds it whenever the `cities` table is empty (`src/lib/data.ts:87-97`). The `.db` file itself is not committed.
+- `data/bagel.db-wal` and `data/bagel.db-shm` *are* committed, without their database. They are leftover runtime files. In a scratch test with Node's built-in SQLite, opening a fresh `bagel.db` next to them found no tables and discarded the WAL. Treat them as noise, not as seed data.
+- Known data-integrity issues are documented with file:line evidence in `docs/learning/10-duplicate-detection-and-merge-workflow.md` (merge history is erased by an `ON DELETE CASCADE`) and `docs/learning/08-ranking-system-explained.md` (the exact scoring formula: favorites do not affect `overall_score`).
+
 ## Main Routes
 
 - `/`

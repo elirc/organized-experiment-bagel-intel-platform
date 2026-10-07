@@ -121,6 +121,22 @@ A junior often misses this because they focus on the primary table.
 
 A stronger engineer sees the graph of relationships.
 
+### Verified defect: the merge erases its own history
+
+The graph includes the foreign keys, and here they work against the merge. `mergeDuplicate` (`src/lib/data.ts:1199-1244`) does four things inside one transaction:
+1. inserts a `merge_history` row whose `merged_shop_id` is the losing shop
+2. marks the candidate `MERGED`
+3. dismisses the losing shop's other open candidates
+4. runs `DELETE FROM shops WHERE id = merged` (`1239`)
+
+But `merge_history.merged_shop_id` is declared `REFERENCES shops(id) ON DELETE CASCADE` (`src/lib/db.ts:227`), and so are both shop columns of `duplicate_candidates` (`214-215`). With `foreign_keys = ON` (`db.ts:17`), the final delete therefore also removes the history row it just wrote, the `MERGED` candidate, and the losing shop's dismissed candidates.
+
+Reproduced with Node's built-in `node:sqlite`, using the exact `CREATE TABLE` text from `db.ts:205-229`: after the four steps, both `merge_history` and `duplicate_candidates` had 0 rows. As a result, the "duplicate merge completed" entries that `getRecentActivity()` reads from `merge_history` (`data.ts:1288-1296`) can never appear. The fix is a schema decision: `ON DELETE SET NULL` (with nullable columns) or no foreign key on history columns, so the audit trail outlives the row it describes.
+
+### Verified detail: what counts as "similar names"
+
+`similarity()` (`data.ts:751-761`) returns `0.9` whenever one slug is a prefix of the other. That is above the `0.8` cut-off (`787`), and is worth `+0.55`. "Russ" and "Russ & Daughters" (`russ` and `russ-daughters`) therefore count as similar names. Two shops whose coordinates differ by less than `0.004` degrees on both axes add `+0.2`, which reaches the `0.75` threshold (`809`) with no address, phone or website in common. This is exactly the "Dangerous False Positive" case below, and it is why the human review step matters.
+
 ## Example Duplicate Case 1: Clear Duplicate
 
 Record A:

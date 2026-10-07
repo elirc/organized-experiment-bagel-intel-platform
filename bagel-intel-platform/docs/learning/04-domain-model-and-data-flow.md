@@ -230,7 +230,7 @@ Why they exist:
 
 - extensibility for saved plans and collections
 
-Even if not heavily surfaced in the current UI, they show forward-thinking domain modeling.
+Even if not heavily surfaced in the current UI, they show forward-thinking domain modeling. To be precise: no code in `src/` ever inserts into `user_lists` or `user_list_items`. The only statements that touch them are the two remap statements in the merge path (`src/lib/data.ts:1194-1195`), so today the tables are always empty.
 
 ## `EditorialSource`
 
@@ -337,6 +337,8 @@ Why it exists:
 
 Senior engineers love histories like this because production data changes should be explainable later.
 
+In this code the history does not survive, though. `merged_shop_id` is declared `ON DELETE CASCADE` (`src/lib/db.ts:227`), and the merge deletes the merged shop in the same transaction, so the row is removed as soon as it is written. The reproduction is in `10-duplicate-detection-and-merge-workflow.md`.
+
 ## `RankingSnapshot`
 
 What it represents:
@@ -439,7 +441,7 @@ Flow:
 5. list items are remapped
 6. source mentions are remapped
 7. merge history is written
-8. merged shop is deleted
+8. merged shop is deleted, and the cascade deletes the history row from step 7 along with the merged shop's duplicate candidates
 9. duplicate candidates are refreshed
 10. rankings are recalculated
 

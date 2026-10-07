@@ -123,6 +123,10 @@ Why they are sensitive:
 - they alter trust or visibility
 - they may affect many users indirectly
 
+### Verified: the demo login bypasses all of the above
+
+Every admin action above starts with `await requireAdmin()` (`src/app/actions.ts:143-187`), which is the right pattern. But `demoAdminLoginAction` (`actions.ts:189-200`) is a public server action. The home page renders it as a form for anonymous visitors (`src/app/page.tsx:24`). It logs the caller in as the seeded admin `eva.ross@example.com` with the hard-coded password `Password123!`, then creates a real 14-day session (`src/lib/auth.ts:9`, `26-44`). Any visitor is one click away from every sensitive operation in this list. That is acceptable for a local demo, but it must be removed or gated, for example behind `process.env.NODE_ENV !== "production"`, before anyone deploys this. A review of this file should call it out first, because it makes all the `requireAdmin()` checks moot.
+
 ## How To Review This Code For Security Issues
 
 Ask:
